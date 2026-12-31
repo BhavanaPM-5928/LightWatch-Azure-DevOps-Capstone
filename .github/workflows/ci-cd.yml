@@ -1,0 +1,39 @@
+name: LightWatch CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate LightWatch V1
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run unit tests
+        run: node --test tests/logic.test.js
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check site/app.js
+          node --check site/logic.js
+
+      - name: HTTP smoke test
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
+          sleep 3
+          curl --fail http://127.0.0.1:8000/
+          curl --fail http://127.0.0.1:8000/app.js
+          curl --fail http://127.0.0.1:8000/logic.js
+          curl --fail http://127.0.0.1:8000/health.json
+          curl --fail http://127.0.0.1:8000/version.json
