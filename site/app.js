@@ -14,6 +14,7 @@ function render(){
  $('records').replaceChildren();$('empty').hidden=visible.length!==0;
  for(const r of visible){
   const row=document.createElement('tr');cell(row,r.asset,r.zone);cell(row,r.fault,r.details);cell(row,when(r.createdAt));
+  cell(row,r.priority||'Not assigned');cell(row,r.deadline?when(r.deadline):'Not assigned');
   const status=cell(row,'');const tag=document.createElement('span');tag.className='status '+r.status;tag.textContent=r.status==='open'?'Open':'Resolved';status.append(tag);
   const action=cell(row,'');
   if(r.status==='open'){
@@ -26,7 +27,7 @@ function render(){
 function uniqueId(){return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
 $('fault-form').addEventListener('submit',e=>{
  e.preventDefault();
- try{const next=L.report(records,{asset:$('asset').value,zone:$('zone').value,fault:$('fault').value,details:$('details').value},uniqueId());
+ try{const next=L.report(records,{asset:$('asset').value,zone:$('zone').value,fault:$('fault').value,details:$('details').value,priority:$('priority').value},uniqueId());
  if(save(next)){e.target.reset();message('Fault report created.');render();}}
  catch(err){message(err.message,true);}
 });

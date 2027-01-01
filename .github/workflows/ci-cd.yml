@@ -56,7 +56,7 @@ jobs:
 
           path = Path("site/version.json")
           data = json.loads(path.read_text())
-          data["version"] = "1.0.0"
+          data["version"] = "2.0.0"
           data["commit"] = os.environ["GITHUB_SHA"]
           path.write_text(json.dumps(data, indent=2) + "\n")
           PY

@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const L=require('../site/logic.js');
-const input={asset:'sl-101',zone:'North',fault:'Not working',details:'Light stays off after dusk'};
+const input={priority:'High',asset:'sl-101',zone:'North',fault:'Not working',details:'Light stays off after dusk'};
 const now='2030-05-20T10:00:00.000Z';
 test('creates normalized open report without mutating source',()=>{const old=[];const next=L.report(old,input,'1',now);assert.equal(old.length,0);assert.equal(next[0].asset,'SL-101');assert.equal(next[0].status,'open');assert.equal(next[0].createdAt,now);});
 test('rejects duplicate open asset regardless of case',()=>{const r=L.report([],input,'1',now);assert.throws(()=>L.report(r,{...input,asset:'SL-101'},'2',now),/already exists/);});
