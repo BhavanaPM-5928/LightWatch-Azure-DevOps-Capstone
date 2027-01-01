@@ -5,7 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-
+permissions:
+  contents: read
 jobs:
   validate:
     name: Validate LightWatch V1
@@ -72,6 +73,122 @@ jobs:
         with:
           name: lightwatch-${{ github.run_id }}
           path: |
-            lightwatch-${{ github.run_id }}.zip
+            lightwatch-${{ github.run_id}}.zip
             lightwatch-${{ github.run_id }}.zip.sha256
-    
+        deploy:
+    name: Deploy LightWatch V1
+
+    needs:
+      - validate
+      - package
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: lightwatch-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: lightwatch-${{ github.run_id }}
+
+      - name: Verify artifact checksum
+        run: |
+          sha256sum -c \
+            "lightwatch-${GITHUB_RUN_ID}.zip.sha256"
+
+      - name: Login to Azure using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upload ZIP to Azure Blob Storage
+        env:
+          STORAGE_ACCOUNT: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+          BLOB_CONTAINER: ${{ vars.AZURE_BLOB_CONTAINER }}
+        run: |
+          set -euo pipefail
+
+          ZIP="lightwatch-${GITHUB_RUN_ID}.zip"
+
+          az storage blob upload \
+            --account-name "$STORAGE_ACCOUNT" \
+            --container-name "$BLOB_CONTAINER" \
+            --name "$ZIP" \
+            --file "$ZIP" \
+            --auth-mode login \
+            --overwrite false \
+            --output none
+
+      - name: Deploy to Azure VM
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          VM_NAME: ${{ vars.AZURE_VM_NAME }}
+          STORAGE_ACCOUNT: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+          BLOB_CONTAINER: ${{ vars.AZURE_BLOB_CONTAINER }}
+          VM_IDENTITY_CLIENT_ID: ${{ vars.AZURE_VM_IDENTITY_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+
+          ZIP="lightwatch-${GITHUB_RUN_ID}.zip"
+          SHA="$(sha256sum "$ZIP" | awk '{print $1}')"
+
+          RELEASE_ID="v1-${GITHUB_RUN_ID}"
+
+          RUN_SCRIPT="$(mktemp)"
+          RESULT_FILE="$(mktemp)"
+
+          trap 'rm -f "$RUN_SCRIPT" "$RESULT_FILE"' EXIT
+
+          {
+            printf '#!/usr/bin/env bash\n'
+
+            printf 'export STORAGE_ACCOUNT=%q\n' "$STORAGE_ACCOUNT"
+            printf 'export BLOB_CONTAINER=%q\n' "$BLOB_CONTAINER"
+            printf 'export BLOB_NAME=%q\n' "$ZIP"
+            printf 'export EXPECTED_SHA256=%q\n' "$SHA"
+            printf 'export EXPECTED_COMMIT=%q\n' "$GITHUB_SHA"
+            printf 'export EXPECTED_VERSION=%q\n' "1.0.0"
+            printf 'export RELEASE_ID=%q\n' "$RELEASE_ID"
+            printf 'export VM_IDENTITY_CLIENT_ID=%q\n' "$VM_IDENTITY_CLIENT_ID"
+
+            cat scripts/deploy.sh
+          } > "$RUN_SCRIPT"
+
+          az vm run-command invoke \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$VM_NAME" \
+            --command-id RunShellScript \
+            --scripts @"$RUN_SCRIPT" \
+            --output json > "$RESULT_FILE"
+
+          python3 - "$RESULT_FILE" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as f:
+              result = json.load(f)
+
+          messages = "\n".join(
+              item.get("message", "")
+              for item in result.get("value", [])
+          )
+
+          print(messages)
+
+          if "LIGHTWATCH_DEPLOY_SUCCESS" not in messages:
+              raise SystemExit("Deployment verification failed")
+          PY
