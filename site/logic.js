@@ -5,6 +5,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const zones=['North','Central','South'];
+ const hours={High:4,Medium:24,Low:72};
  const faults=['Not working','Flickering','Damaged fixture'];
  function report(records,input,id,now=new Date().toISOString()){
    const asset=typeof input.asset==='string'?input.asset.trim().toUpperCase():'';
@@ -16,7 +17,9 @@
    if(!id||records.some(r=>r.id===id))throw new Error('Duplicate or missing report ID.');
    if(records.some(r=>r.asset===asset&&r.status==='open'))throw new Error('An open report already exists for this asset.');
    if(Number.isNaN(Date.parse(now)))throw new Error('Invalid report timestamp.');
-   return [...records,{id,asset,zone:input.zone,fault:input.fault,details,createdAt:now,status:'open'}];
+   if(!Object.keys(hours).includes(input.priority))throw new Error('Choose a valid priority.');
+   const deadline=new Date(Date.parse(now)+hours[input.priority]*3600000).toISOString();
+   return [...records,{priority:input.priority,deadline,id,asset,zone:input.zone,fault:input.fault,details,createdAt:now,status:'open'}];
  }
  function resolve(records,id,now=new Date().toISOString()){
    if(!records.some(r=>r.id===id&&r.status==='open'))throw new Error('Open report not found.');
