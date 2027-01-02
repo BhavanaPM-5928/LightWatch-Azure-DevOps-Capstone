@@ -28,3 +28,14 @@ Fix: started Nginx. Prevention: alerting and service checks.
 
 ## Cost and teardown
 Run terraform destroy after the demo and approval.
+
+## SLI, SLO and error budget
+SLI: successful probes / total probes. SLO: 99% over 24 hours.
+Error budget: 1% (about 57 of 5,760 probes at 15s intervals).
+
+## Security
+SSH allowed only from one approved IP. App and Grafana are accessed through an SSH tunnel.
+No keys or Terraform state in Git.
+
+## Not implemented
+OIDC, Blob Storage and automatic deployment.
