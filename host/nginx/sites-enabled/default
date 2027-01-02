@@ -1,0 +1,20 @@
+server {
+    listen 127.0.0.1:80 default_server;
+
+    server_name _;
+
+    root /opt/lightwatch/current;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location = /health.json {
+        add_header Cache-Control "no-store";
+    }
+
+    location = /version.json {
+        add_header Cache-Control "no-store";
+    }
+}
