@@ -23,7 +23,7 @@ Blackbox and Node Exporter, Grafana dashboard, "Website down" alert.
 SLO: 99% successful probes.
 
 ## Incident (planned Nginx stop)
-Failed: ___  Detected: ___  Restored: ___
+Failed: not yet recorded
 Fix: started Nginx. Prevention: alerting and service checks.
 
 ## Cost and teardown
