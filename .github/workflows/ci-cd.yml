@@ -75,3 +75,41 @@ jobs:
           path: |
             lightwatch-${{ github.run_id}}.zip
             lightwatch-${{ github.run_id }}.zip.sha256
+
+  deploy:
+    name: Deploy
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: lightwatch-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lightwatch-${{ github.run_id }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Upload to Blob Storage
+        run: |
+          for f in lightwatch-${GITHUB_RUN_ID}.zip lightwatch-${GITHUB_RUN_ID}.zip.sha256; do
+            az storage blob upload --auth-mode login --overwrite \
+              --account-name "${{ vars.AZURE_STORAGE_ACCOUNT }}" \
+              --container-name "${{ vars.AZURE_BLOB_CONTAINER }}" \
+              --name "$f" --file "$f"
+          done
+      - name: Deploy on VM
+        run: |
+          out=$(az vm run-command invoke -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "${{ vars.AZURE_VM_NAME }}" \
+            --command-id RunShellScript --scripts @scripts/deploy.sh \
+            --parameters "${{ vars.AZURE_STORAGE_ACCOUNT }}" "${{ vars.AZURE_BLOB_CONTAINER }}" "$GITHUB_RUN_ID" "$GITHUB_SHA" "${{ vars.AZURE_CLIENT_ID }}" \
+            --query "value[0].message" -o tsv)
+          echo "$out"
+          echo "$out" | grep -q DEPLOY_OK
