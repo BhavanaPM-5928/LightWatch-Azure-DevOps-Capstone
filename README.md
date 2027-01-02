@@ -1,36 +1,30 @@
-# LightWatch V1 – local run and validation
+# LightWatch Azure DevOps Capstone
+Streetlight fault reporting app hosted on an Azure Linux VM.
 
-Static HTML/CSS/JavaScript application for a fictional streetlight maintenance desk.
-No backend, database, npm installation or Docker is required. Synthetic data only.
-Browser localStorage is per browser and origin, not shared with other users or sites.
+## Architecture
+User -> SSH tunnel -> Azure VM (Nginx, Prometheus, Grafana)
+GitHub -> Actions (test, package) -> manual deploy -> VM
 
-## Windows CMD
-Extract the ZIP and open CMD in the extracted folder.
+## Infrastructure
+Terraform: network, security group, public IP, Linux VM.
 
-```cmd
-py --version
-node --version
-node --test tests/logic.test.js
-py -m http.server 8000 --bind 127.0.0.1 --directory site
-```
+## CI and deployment
+Unit tests, syntax check, smoke test, ZIP and SHA-256 checksum.
+Deployment is manual (scp). OIDC and Blob Storage deployment are not implemented.
 
-Requires Python 3 and Node.js 20+. On Linux/macOS replace py with python3.
-Open http://127.0.0.1:8000/ and keep the server running; stop with Ctrl+C.
-Do not open index.html via file://.
+## Releases
+V1 1.0.0. V2 2.0.0 (commit 05b5912): priority and repair deadline.
 
-## V1 acceptance
-- Confirm release shows 1.0.0 / local-starter and empty counts.
-- Report SL-101, North, Not working, "Light stays off after dusk".
-- Try another active report for SL-101 with different case; it must be rejected.
-- Submit SL-102 in the same zone. Resolve SL-101 and submit a new report for SL-101.
-- Filter Open and Resolved; refresh to verify persistence. The totals cover all records.
-- Open /health.json and /version.json; both should return HTTP 200 and valid JSON.
-- Capture evidence that all seven Node unit tests passed.
+## Rollback
+Repoint /opt/lightwatch/current to the previous release folder.
 
-## Structure
-- site/: web root (index.html, styles.css, logic.js, app.js, health.json, version.json).
-- tests/: Node built-in test runner tests; not part of the published web root.
-- README.md: local execution procedure.
+## Monitoring
+Blackbox and Node Exporter, Grafana dashboard, "Website down" alert.
+SLO: 99% successful probes.
 
-The GitHub Actions, Terraform and deployment scripts are assignment tasks, intentionally
-not supplied. Follow the separate student brief for Azure V1 and V2 deployment.
+## Incident (planned Nginx stop)
+Failed: ___  Detected: ___  Restored: ___
+Fix: started Nginx. Prevention: alerting and service checks.
+
+## Cost and teardown
+Run terraform destroy after the demo and approval.
