@@ -16,3 +16,4 @@ for(const [priority,deadline] of [['High','2030-05-20T14:00:00.000Z'],['Medium',
  test(priority+' deadline',()=>{assert.equal(L.report([],{...input,priority},'1',now)[0].deadline,deadline);});
 test('rejects missing or unknown priority',()=>{for(const priority of [undefined,'','Urgent'])assert.throws(()=>L.report([],{...input,priority},'1',now),/priority/);});
 test('keeps V1 records usable',()=>{const old=[{id:'a',asset:'SL-200',status:'open'}];const r=L.resolve(old,'a',now);assert.equal(r[0].status,'resolved');assert.equal(r[0].priority,undefined);});
+test('deliberate failure demo',()=>{assert.equal(1,2);});
